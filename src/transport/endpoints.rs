@@ -99,11 +99,10 @@ pub fn normalize(provider: &str, raw: &str) -> Result<String> {
     parse(&endpoint)?;
     Ok(endpoint)
 }
-pub(crate) async fn client(endpoint: &str, strict: bool) -> Result<reqwest::Client> {
+pub(crate) async fn client(endpoint: &str, strict: bool, batch: bool) -> Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
-        .timeout(Duration::from_secs(if strict { 210 } else { 1200 }))
-        .read_timeout(Duration::from_secs(if strict { 75 } else { 320 }))
-        .connect_timeout(Duration::from_secs(if strict { 8 } else { 12 }))
+        .retry(reqwest::retry::never())
+        .connect_timeout(Duration::from_secs(if batch { 12 } else { 8 }))
         .redirect(reqwest::redirect::Policy::none())
         .https_only(true)
         .no_proxy();
@@ -120,6 +119,9 @@ pub(crate) async fn client(endpoint: &str, strict: bool) -> Result<reqwest::Clie
         .map_err(|_| lookup_error())?
         .map_err(|_| lookup_error())?
         .collect();
+        // Preserve the strict custom-endpoint policy: exclude the entire
+        // 192.0.0.0/16 around special-use ranges, even public subnets. This
+        // conservative DNS allow-list rule is independent of batch deadlines.
         if strict {
             check(
                 addresses.iter().all(|a| {

@@ -8,12 +8,21 @@ pub enum Kind {
     Http(u16),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Unsupported {
+    Streaming,
+    Thinking,
+    JsonObject,
+}
+
 #[derive(Debug)]
 pub struct Error {
     pub kind: Kind,
     pub message: String,
     retry: bool,
     split: bool,
+    pub(crate) unsupported: Option<Unsupported>,
 }
 impl Error {
     pub(crate) fn bad(message: impl Into<String>) -> Self {
@@ -22,6 +31,7 @@ impl Error {
             message: message.into(),
             retry: false,
             split: false,
+            unsupported: None,
         }
     }
     pub(crate) fn invalid(message: impl Into<String>) -> Self {
@@ -43,6 +53,9 @@ impl Error {
     pub(crate) fn with_split(mut self) -> Self {
         self.split = true;
         self
+    }
+    pub fn unsupported(&self) -> Option<Unsupported> {
+        self.unsupported
     }
     pub fn can_retry(&self) -> bool {
         self.retry
